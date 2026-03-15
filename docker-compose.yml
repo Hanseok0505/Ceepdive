@@ -1,0 +1,76 @@
+# ══════════════════════════════════════════════════════
+# DeepDive v3.0 — Docker Compose
+# PostgreSQL + Application (Backend + Frontend)
+#
+# ES / Milvus(etcd+minio) 는 호스트에서 별도 실행 중이므로
+# 여기서는 PostgreSQL 과 애플리케이션만 관리합니다.
+# ══════════════════════════════════════════════════════
+
+services:
+  # ── PostgreSQL ──────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: deepdive-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-deepdive}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-deepdive}
+      POSTGRES_DB: ${POSTGRES_DB:-deepdive}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-deepdive}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - deepdive-net
+
+  # ── Application (Backend API + Frontend) ─
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: deepdive-app
+    env_file:
+      - backend/.env
+    environment:
+      # PostgreSQL — 컨테이너 내부 연결
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - POSTGRES_USER=${POSTGRES_USER:-deepdive}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-deepdive}
+      - POSTGRES_DB=${POSTGRES_DB:-deepdive}
+      # Elasticsearch — 호스트 서버의 ES 접속
+      - ELASTICSEARCH_URL=${ELASTICSEARCH_URL:-http://host.docker.internal:9200}
+      - ELASTICSEARCH_INDEX=${ELASTICSEARCH_INDEX:-deepdive_documents}
+      # Milvus — 호스트 서버의 Milvus 접속
+      - MILVUS_HOST=${MILVUS_HOST:-host.docker.internal}
+      - MILVUS_PORT=${MILVUS_PORT:-19530}
+      # App
+      - PYTHONPATH=/app/backend
+      - UPLOAD_DIR=/app/uploads
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    volumes:
+      - uploads:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+    networks:
+      - deepdive-net
+
+volumes:
+  pgdata:
+    driver: local
+  uploads:
+    driver: local
+
+networks:
+  deepdive-net:
+    driver: bridge

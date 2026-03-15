@@ -1,0 +1,1188 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DeepDive v3 - AI Document Analysis</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.9/babel.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/11.1.1/marked.min.js"></script>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/tailwindcss/2.2.19/tailwind.min.css" rel="stylesheet" />
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+    * { font-family: 'Inter', -apple-system, sans-serif; box-sizing: border-box; }
+    body { background: #fafbfc; color: #1a1a2e; margin: 0; }
+
+    /* Layout */
+    .sidebar { width: 280px; background: #fff; border-right: 1px solid #e5e7eb; height: 100vh; position: fixed; left: 0; top: 0; display: flex; flex-direction: column; z-index: 30; transition: transform 0.25s ease; }
+    .main-content { margin-left: 280px; min-height: 100vh; display: flex; flex-direction: column; }
+
+    /* Components */
+    .btn { padding: 8px 16px; border-radius: 8px; font-size: 14px; font-weight: 500; cursor: pointer; transition: all 0.15s; border: none; display: inline-flex; align-items: center; gap: 6px; }
+    .btn-primary { background: #4f46e5; color: #fff; }
+    .btn-primary:hover { background: #4338ca; }
+    .btn-ghost { background: transparent; color: #6b7280; }
+    .btn-ghost:hover { background: #f3f4f6; color: #374151; }
+    .btn-outline { background: #fff; color: #374151; border: 1px solid #d1d5db; }
+    .btn-outline:hover { background: #f9fafb; border-color: #9ca3af; }
+    .btn-sm { padding: 4px 10px; font-size: 12px; }
+    .btn-danger { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
+    .btn-danger:hover { background: #fee2e2; }
+
+    .input-field { width: 100%; padding: 10px 14px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 14px; background: #fff; color: #1a1a2e; transition: border-color 0.15s; }
+    .input-field:focus { border-color: #4f46e5; outline: none; box-shadow: 0 0 0 3px rgba(79,70,229,0.1); }
+
+    .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 20px; }
+    .card-hover:hover { border-color: #c7d2fe; box-shadow: 0 4px 12px rgba(79,70,229,0.08); }
+
+    .badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 100px; font-size: 11px; font-weight: 600; }
+    .badge-green { background: #ecfdf5; color: #059669; }
+    .badge-blue { background: #eff6ff; color: #2563eb; }
+    .badge-amber { background: #fffbeb; color: #d97706; }
+    .badge-red { background: #fef2f2; color: #dc2626; }
+    .badge-gray { background: #f3f4f6; color: #6b7280; }
+
+    /* Chat */
+    .chat-container { flex: 1; display: flex; flex-direction: column; max-width: 860px; margin: 0 auto; width: 100%; padding: 20px; }
+    .message { padding: 16px 20px; border-radius: 12px; margin-bottom: 12px; line-height: 1.6; font-size: 14px; }
+    .message-user { background: #4f46e5; color: #fff; margin-left: 60px; border-bottom-right-radius: 4px; }
+    .message-ai { background: #f3f4f6; color: #1a1a2e; margin-right: 60px; border-bottom-left-radius: 4px; }
+    .message-ai mark { background: #fef08a; padding: 0 2px; border-radius: 2px; }
+    .message-ai a { color: #4f46e5; text-decoration: underline; }
+    .message-ai code { background: #e5e7eb; padding: 2px 6px; border-radius: 4px; font-size: 13px; }
+    .message-ai pre { background: #1e1e2e; color: #e2e8f0; padding: 14px; border-radius: 8px; overflow-x: auto; margin: 8px 0; }
+    .message-ai pre code { background: none; padding: 0; color: inherit; }
+
+    /* Citation */
+    .citation-ref { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; background: #4f46e5; color: #fff; font-size: 10px; font-weight: 700; cursor: pointer; vertical-align: super; margin: 0 1px; }
+    .citation-panel { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; margin-top: 8px; }
+    .citation-item { display: flex; gap: 8px; padding: 6px 0; font-size: 13px; color: #475569; }
+    .citation-num { flex-shrink: 0; width: 20px; height: 20px; border-radius: 50%; background: #e0e7ff; color: #4338ca; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+
+    /* Follow-up chips */
+    .followup-chip { display: inline-block; padding: 6px 14px; border-radius: 100px; background: #eff6ff; color: #2563eb; font-size: 13px; cursor: pointer; border: 1px solid #bfdbfe; transition: all 0.15s; margin: 4px; }
+    .followup-chip:hover { background: #dbeafe; border-color: #93c5fd; }
+
+    /* Sidebar nav */
+    .nav-item { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 8px; cursor: pointer; color: #6b7280; font-size: 14px; font-weight: 500; transition: all 0.12s; }
+    .nav-item:hover { background: #f3f4f6; color: #374151; }
+    .nav-item.active { background: #eff6ff; color: #4f46e5; }
+    .nav-icon { width: 20px; text-align: center; }
+
+    /* Document list */
+    .doc-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px; cursor: pointer; transition: all 0.12s; border: 1px solid transparent; }
+    .doc-item:hover { background: #f9fafb; }
+    .doc-item.selected { background: #eff6ff; border-color: #c7d2fe; }
+    .doc-icon { width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+
+    /* Guide cards */
+    .guide-card { padding: 14px; border-radius: 10px; border: 1px solid #e5e7eb; cursor: pointer; transition: all 0.15s; text-align: center; }
+    .guide-card:hover { border-color: #c7d2fe; background: #f8faff; transform: translateY(-1px); }
+    .guide-card.selected { border-color: #4f46e5; background: #eff6ff; }
+    .guide-icon { font-size: 28px; margin-bottom: 6px; }
+    .guide-name { font-size: 13px; font-weight: 600; color: #374151; }
+
+    /* Focus mode selector */
+    .focus-pill { padding: 6px 14px; border-radius: 100px; font-size: 12px; font-weight: 500; cursor: pointer; border: 1px solid #e5e7eb; background: #fff; color: #6b7280; transition: all 0.12s; }
+    .focus-pill:hover { border-color: #c7d2fe; }
+    .focus-pill.active { background: #4f46e5; color: #fff; border-color: #4f46e5; }
+
+    /* Upload area */
+    .upload-zone { border: 2px dashed #d1d5db; border-radius: 12px; padding: 24px; text-align: center; cursor: pointer; transition: all 0.15s; }
+    .upload-zone:hover { border-color: #818cf8; background: #f8faff; }
+    .upload-zone.dragover { border-color: #4f46e5; background: #eff6ff; }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #9ca3af; }
+
+    /* Loading */
+    .typing-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #9ca3af; animation: typing 1.4s infinite; margin: 0 2px; }
+    .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+    .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes typing { 0%, 80%, 100% { transform: translateY(0); } 40% { transform: translateY(-6px); } }
+
+    /* Infra status */
+    .infra-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .infra-dot.connected { background: #10b981; }
+    .infra-dot.disconnected { background: #ef4444; }
+
+    /* Tabs */
+    .tab-btn { padding: 8px 16px; font-size: 13px; font-weight: 500; color: #6b7280; border-bottom: 2px solid transparent; cursor: pointer; transition: all 0.12s; background: none; border-top: none; border-left: none; border-right: none; }
+    .tab-btn:hover { color: #374151; }
+    .tab-btn.active { color: #4f46e5; border-bottom-color: #4f46e5; }
+
+    /* Toast notification */
+    .toast-container { position: fixed; top: 16px; right: 16px; z-index: 100; display: flex; flex-direction: column; gap: 8px; }
+    .toast { padding: 12px 20px; border-radius: 10px; font-size: 13px; font-weight: 500; box-shadow: 0 4px 16px rgba(0,0,0,0.12); animation: slideIn 0.3s ease; min-width: 280px; display: flex; align-items: center; gap: 8px; }
+    .toast-success { background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0; }
+    .toast-error { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
+    .toast-info { background: #eff6ff; color: #2563eb; border: 1px solid #bfdbfe; }
+    @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+    /* Selected docs bar */
+    .selected-docs-bar { background: #eff6ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 8px 14px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    .selected-doc-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 100px; background: #fff; border: 1px solid #c7d2fe; font-size: 12px; color: #4338ca; }
+    .selected-doc-chip button { background: none; border: none; color: #818cf8; cursor: pointer; font-size: 14px; padding: 0; line-height: 1; }
+
+    /* Quick action cards for onboarding */
+    .quick-action { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 10px; border: 1px solid #e5e7eb; cursor: pointer; transition: all 0.15s; background: #fff; }
+    .quick-action:hover { border-color: #c7d2fe; background: #f8faff; transform: translateY(-1px); box-shadow: 0 2px 8px rgba(79,70,229,0.06); }
+    .quick-action-icon { width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; }
+
+    /* Search filter in sidebar */
+    .doc-search { padding: 6px 10px; border: 1px solid #e5e7eb; border-radius: 6px; font-size: 12px; width: 100%; background: #f9fafb; color: #374151; }
+    .doc-search:focus { border-color: #818cf8; outline: none; background: #fff; }
+
+    /* Mobile menu button */
+    .mobile-menu-btn { display: none; position: fixed; top: 12px; left: 12px; z-index: 40; width: 40px; height: 40px; border-radius: 10px; background: #fff; border: 1px solid #e5e7eb; align-items: center; justify-content: center; cursor: pointer; font-size: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+    .sidebar-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.3); z-index: 20; }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+      .sidebar { transform: translateX(-100%); }
+      .sidebar.open { transform: translateX(0); }
+      .main-content { margin-left: 0; }
+      .mobile-menu-btn { display: flex; }
+      .sidebar-overlay.active { display: block; }
+    }
+
+    /* Period selector */
+    .period-btn { padding: 4px 12px; border-radius: 6px; font-size: 12px; font-weight: 500; cursor: pointer; border: 1px solid #e5e7eb; background: #fff; color: #6b7280; transition: all 0.12s; }
+    .period-btn:hover { border-color: #c7d2fe; }
+    .period-btn.active { background: #4f46e5; color: #fff; border-color: #4f46e5; }
+
+    /* Conversation list */
+    .conv-item { padding: 10px 14px; border-radius: 8px; cursor: pointer; border: 1px solid transparent; transition: all 0.12s; }
+    .conv-item:hover { background: #f9fafb; }
+    .conv-item.active { background: #eff6ff; border-color: #c7d2fe; }
+
+    /* Tooltip */
+    .tooltip-wrapper { position: relative; }
+    .tooltip-text { display: none; position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); padding: 6px 10px; border-radius: 6px; background: #1e1e2e; color: #fff; font-size: 11px; white-space: nowrap; z-index: 50; }
+    .tooltip-wrapper:hover .tooltip-text { display: block; }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useEffect, useRef, useCallback } = React;
+const API = '';
+
+// ── Toast 알림 시스템 ──
+let _toastId = 0;
+function useToast() {
+  const [toasts, setToasts] = useState([]);
+  const addToast = useCallback((message, type = 'info', duration = 3500) => {
+    const id = ++_toastId;
+    setToasts(prev => [...prev, { id, message, type }]);
+    setTimeout(() => setToasts(prev => prev.filter(t => t.id !== id)), duration);
+  }, []);
+  return { toasts, addToast };
+}
+
+function ToastContainer({ toasts }) {
+  if (toasts.length === 0) return null;
+  return (
+    <div className="toast-container">
+      {toasts.map(t => (
+        <div key={t.id} className={`toast toast-${t.type}`}>
+          <span>{t.type === 'success' ? '✓' : t.type === 'error' ? '✕' : 'ℹ'}</span>
+          {t.message}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ── Markdown 렌더링 ──
+function MarkdownContent({ text }) {
+  const html = marked.parse(text || '', { breaks: true, gfm: true });
+  return <div dangerouslySetInnerHTML={{ __html: html }} />;
+}
+
+// ── 선택된 문서 표시 바 ──
+function SelectedDocsBar({ selectedDocs, documents, toggleDoc }) {
+  if (selectedDocs.length === 0) return null;
+  const selectedNames = selectedDocs.map(id => {
+    const doc = documents.find(d => d.id === id);
+    return doc ? { id, name: doc.filename } : { id, name: id.substring(0, 8) };
+  });
+  return (
+    <div className="selected-docs-bar">
+      <span style={{ fontSize: 12, fontWeight: 600, color: '#4338ca', whiteSpace: 'nowrap' }}>
+        선택 문서 ({selectedDocs.length})
+      </span>
+      {selectedNames.map(d => (
+        <span key={d.id} className="selected-doc-chip">
+          {d.name.length > 20 ? d.name.substring(0, 20) + '...' : d.name}
+          <button onClick={() => toggleDoc(d.id)} title="선택 해제">✕</button>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+// ── 메인 앱 ──
+function App() {
+  const [activeView, setActiveView] = useState('chat');
+  const [documents, setDocuments] = useState([]);
+  const [selectedDocs, setSelectedDocs] = useState([]);
+  const [health, setHealth] = useState(null);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const { toasts, addToast } = useToast();
+
+  useEffect(() => {
+    loadDocuments();
+    checkHealth();
+    const interval = setInterval(checkHealth, 60000); // 1분마다 헬스 체크
+    return () => clearInterval(interval);
+  }, []);
+
+  const loadDocuments = async () => {
+    try {
+      const res = await fetch(`${API}/api/documents`);
+      if (res.ok) setDocuments(await res.json());
+    } catch(e) {}
+  };
+
+  const checkHealth = async () => {
+    try {
+      const res = await fetch(`${API}/api/health`);
+      if (res.ok) setHealth(await res.json());
+    } catch(e) {}
+  };
+
+  const toggleDoc = (docId) => {
+    setSelectedDocs(prev =>
+      prev.includes(docId) ? prev.filter(d => d !== docId) : [...prev, docId]
+    );
+  };
+
+  return (
+    <div style={{ display: 'flex' }}>
+      <ToastContainer toasts={toasts} />
+      {/* Mobile menu button */}
+      <button className="mobile-menu-btn" onClick={() => setSidebarOpen(!sidebarOpen)}>
+        {sidebarOpen ? '✕' : '☰'}
+      </button>
+      {sidebarOpen && <div className="sidebar-overlay active" onClick={() => setSidebarOpen(false)} />}
+      <Sidebar
+        activeView={activeView}
+        setActiveView={(v) => { setActiveView(v); setSidebarOpen(false); }}
+        documents={documents}
+        selectedDocs={selectedDocs}
+        toggleDoc={toggleDoc}
+        onUpload={loadDocuments}
+        health={health}
+        isOpen={sidebarOpen}
+        addToast={addToast}
+      />
+      <div className="main-content">
+        {activeView === 'chat' && (
+          <ChatView selectedDocs={selectedDocs} documents={documents} toggleDoc={toggleDoc} addToast={addToast} />
+        )}
+        {activeView === 'search' && (
+          <SearchView selectedDocs={selectedDocs} documents={documents} toggleDoc={toggleDoc} addToast={addToast} />
+        )}
+        {activeView === 'notebook' && (
+          <NotebookView selectedDocs={selectedDocs} documents={documents} toggleDoc={toggleDoc} addToast={addToast} />
+        )}
+        {activeView === 'usage' && (
+          <UsageView addToast={addToast} />
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ── 사이드바 ──
+function Sidebar({ activeView, setActiveView, documents, selectedDocs, toggleDoc, onUpload, health, isOpen, addToast }) {
+  const fileRef = useRef(null);
+  const [uploading, setUploading] = useState(false);
+  const [docFilter, setDocFilter] = useState('');
+  const [dragOver, setDragOver] = useState(false);
+  const dropRef = useRef(null);
+
+  // Drag & Drop 핸들러
+  const handleDragOver = (e) => { e.preventDefault(); e.stopPropagation(); setDragOver(true); };
+  const handleDragLeave = (e) => { e.preventDefault(); e.stopPropagation(); setDragOver(false); };
+  const handleDrop = (e) => {
+    e.preventDefault(); e.stopPropagation(); setDragOver(false);
+    const files = Array.from(e.dataTransfer.files);
+    if (files.length > 0) handleUpload(files);
+  };
+
+  const handleUpload = async (files) => {
+    if (files.length === 0) return;
+    setUploading(true);
+    let success = 0, fail = 0;
+    for (const file of files) {
+      const form = new FormData();
+      form.append('file', file);
+      try {
+        const res = await fetch(`${API}/api/documents/upload`, { method: 'POST', body: form });
+        if (res.ok) success++; else fail++;
+      } catch(e) { fail++; }
+    }
+    setUploading(false);
+    if (success > 0) addToast(`${success}개 파일 업로드 완료`, 'success');
+    if (fail > 0) addToast(`${fail}개 파일 업로드 실패`, 'error');
+    onUpload();
+  };
+
+  const deleteDoc = async (e, docId) => {
+    e.stopPropagation();
+    if (!confirm('이 문서를 삭제하시겠습니까?')) return;
+    try {
+      const res = await fetch(`${API}/api/documents/${docId}`, { method: 'DELETE' });
+      if (res.ok) {
+        addToast('문서가 삭제되었습니다', 'success');
+        onUpload();
+      } else {
+        addToast('문서 삭제에 실패했습니다', 'error');
+      }
+    } catch(e) { addToast('서버 연결 실패', 'error'); }
+  };
+
+  const selectAll = () => {
+    const readyDocs = documents.filter(d => d.status === 'ready').map(d => d.id);
+    // 이미 전부 선택됐으면 해제
+    const allSelected = readyDocs.every(id => selectedDocs.includes(id));
+    if (allSelected) readyDocs.forEach(id => toggleDoc(id));
+    else readyDocs.filter(id => !selectedDocs.includes(id)).forEach(id => toggleDoc(id));
+  };
+
+  const fileExt = (name) => name.split('.').pop().toLowerCase();
+  const fileIcon = (name) => {
+    const ext = fileExt(name);
+    if (['pdf'].includes(ext)) return { bg: '#fef2f2', icon: '📄' };
+    if (['doc','docx'].includes(ext)) return { bg: '#eff6ff', icon: '📝' };
+    if (['ppt','pptx'].includes(ext)) return { bg: '#fff7ed', icon: '📊' };
+    if (['xls','xlsx','csv'].includes(ext)) return { bg: '#ecfdf5', icon: '📈' };
+    return { bg: '#f3f4f6', icon: '📎' };
+  };
+
+  const formatSize = (bytes) => {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / 1048576).toFixed(1) + ' MB';
+  };
+
+  const infra = health?.infrastructure || {};
+  const filteredDocs = docFilter
+    ? documents.filter(d => d.filename.toLowerCase().includes(docFilter.toLowerCase()))
+    : documents;
+
+  const statusLabel = (s) => {
+    const map = { ready: '준비', embedding: '처리중', uploaded: '업로드됨', error: '오류' };
+    return map[s] || s;
+  };
+
+  return (
+    <div className={`sidebar ${isOpen ? 'open' : ''}`}>
+      {/* Logo */}
+      <div style={{ padding: '20px 20px 12px', borderBottom: '1px solid #e5e7eb' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{ width: 36, height: 36, borderRadius: 10, background: 'linear-gradient(135deg, #4f46e5, #7c3aed)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontWeight: 700, fontSize: 16 }}>D</div>
+          <div>
+            <div style={{ fontWeight: 700, fontSize: 16, color: '#1a1a2e' }}>DeepDive</div>
+            <div style={{ fontSize: 11, color: '#9ca3af' }}>AI Document Analysis v3.0</div>
+          </div>
+        </div>
+        {/* Infra status */}
+        <div style={{ display: 'flex', gap: 12, marginTop: 12, fontSize: 11, color: '#9ca3af' }}>
+          <span className="tooltip-wrapper">
+            <span className={`infra-dot ${infra.postgresql ? 'connected' : 'disconnected'}`} /> PG
+            <span className="tooltip-text">PostgreSQL {infra.postgresql ? '연결됨' : '끊김'}</span>
+          </span>
+          <span className="tooltip-wrapper">
+            <span className={`infra-dot ${infra.elasticsearch ? 'connected' : 'disconnected'}`} /> ES
+            <span className="tooltip-text">Elasticsearch {infra.elasticsearch ? '연결됨' : '끊김'}</span>
+          </span>
+          <span className="tooltip-wrapper">
+            <span className={`infra-dot ${infra.milvus ? 'connected' : 'disconnected'}`} /> Milvus
+            <span className="tooltip-text">Milvus {infra.milvus ? '연결됨' : '끊김'}</span>
+          </span>
+          <span className="tooltip-wrapper">
+            <span className={`infra-dot ${health?.ai_connected ? 'connected' : 'disconnected'}`} /> AI
+            <span className="tooltip-text">AI Provider {health?.ai_connected ? '연결됨' : '끊김'}</span>
+          </span>
+        </div>
+      </div>
+
+      {/* Navigation */}
+      <div style={{ padding: '12px 12px 8px' }}>
+        <div className={`nav-item ${activeView === 'chat' ? 'active' : ''}`} onClick={() => setActiveView('chat')}>
+          <span className="nav-icon">💬</span> RAG 채팅
+        </div>
+        <div className={`nav-item ${activeView === 'search' ? 'active' : ''}`} onClick={() => setActiveView('search')}>
+          <span className="nav-icon">🔍</span> AI 검색
+        </div>
+        <div className={`nav-item ${activeView === 'notebook' ? 'active' : ''}`} onClick={() => setActiveView('notebook')}>
+          <span className="nav-icon">📚</span> Notebook
+        </div>
+        <div className={`nav-item ${activeView === 'usage' ? 'active' : ''}`} onClick={() => setActiveView('usage')}>
+          <span className="nav-icon">📊</span> 사용량
+        </div>
+      </div>
+
+      {/* Documents */}
+      <div style={{ flex: 1, overflow: 'auto', padding: '0 12px' }}
+        ref={dropRef}
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 4px 6px' }}>
+          <span style={{ fontSize: 11, fontWeight: 600, color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            문서 ({documents.length})
+          </span>
+          {documents.length > 0 && (
+            <button className="btn btn-ghost btn-sm" onClick={selectAll} style={{ fontSize: 11, padding: '2px 6px' }}>
+              {documents.filter(d => d.status === 'ready').every(id => selectedDocs.includes(id.id)) ? '전체 해제' : '전체 선택'}
+            </button>
+          )}
+        </div>
+
+        {/* 문서 검색 필터 */}
+        {documents.length > 5 && (
+          <input className="doc-search" value={docFilter}
+            onChange={e => setDocFilter(e.target.value)}
+            placeholder="문서 검색..." style={{ marginBottom: 6 }} />
+        )}
+
+        {/* Drag overlay */}
+        {dragOver && (
+          <div style={{ padding: 20, textAlign: 'center', border: '2px dashed #4f46e5', borderRadius: 12, background: '#eff6ff', margin: '8px 0' }}>
+            <div style={{ fontSize: 24, marginBottom: 4 }}>📁</div>
+            <div style={{ fontSize: 13, color: '#4f46e5', fontWeight: 500 }}>여기에 파일을 놓으세요</div>
+          </div>
+        )}
+
+        {filteredDocs.map(doc => {
+          const fi = fileIcon(doc.filename);
+          return (
+            <div key={doc.id}
+              className={`doc-item ${selectedDocs.includes(doc.id) ? 'selected' : ''}`}
+              onClick={() => toggleDoc(doc.id)}
+            >
+              <div className="doc-icon" style={{ background: fi.bg }}>{fi.icon}</div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 13, fontWeight: 500, color: '#374151', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{doc.filename}</div>
+                <div style={{ fontSize: 11, color: '#9ca3af' }}>
+                  {formatSize(doc.file_size)}
+                  {' · '}
+                  <span className={`badge ${doc.status === 'ready' ? 'badge-green' : doc.status === 'embedding' ? 'badge-amber' : doc.status === 'error' ? 'badge-red' : 'badge-gray'}`}>
+                    {statusLabel(doc.status)}
+                  </span>
+                </div>
+              </div>
+              <button onClick={(e) => deleteDoc(e, doc.id)} className="btn btn-ghost btn-sm" style={{ opacity: 0.4, padding: 4 }} title="삭제">✕</button>
+            </div>
+          );
+        })}
+
+        {documents.length === 0 && !dragOver && (
+          <div style={{ textAlign: 'center', padding: '20px 8px', color: '#9ca3af', fontSize: 12 }}>
+            아직 업로드된 문서가 없습니다.<br/>아래 버튼이나 드래그&드롭으로 추가하세요.
+          </div>
+        )}
+      </div>
+
+      {/* Upload */}
+      <div style={{ padding: 12, borderTop: '1px solid #e5e7eb' }}>
+        {selectedDocs.length > 0 && (
+          <div style={{ fontSize: 11, color: '#4f46e5', fontWeight: 500, marginBottom: 6, textAlign: 'center' }}>
+            {selectedDocs.length}개 문서 선택됨
+          </div>
+        )}
+        <input type="file" ref={fileRef} style={{ display: 'none' }} multiple
+          accept=".pdf,.docx,.doc,.pptx,.txt,.md,.csv,.json,.html,.xml,.py,.js,.ts,.xlsx,.xls"
+          onChange={(e) => { handleUpload(Array.from(e.target.files)); e.target.value = ''; }} />
+        <button className="btn btn-primary" style={{ width: '100%', justifyContent: 'center' }}
+          onClick={() => fileRef.current.click()} disabled={uploading}>
+          {uploading ? '업로드 중...' : '+ 문서 업로드'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ── 채팅 뷰 ──
+function ChatView({ selectedDocs, documents, toggleDoc, addToast }) {
+  const [messages, setMessages] = useState([]);
+  const [input, setInput] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [sessionId, setSessionId] = useState(null);
+  const bottomRef = useRef(null);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages]);
+
+  const send = async () => {
+    if (!input.trim() || loading) return;
+    const q = input.trim();
+    setInput('');
+    setMessages(prev => [...prev, { role: 'user', content: q }]);
+    setLoading(true);
+
+    try {
+      const payload = {
+        message: q,
+        document_ids: selectedDocs,
+        conversation_history: messages.slice(-10).map(m => ({ role: m.role, content: m.content })),
+      };
+      if (sessionId) payload.session_id = sessionId;
+
+      const endpoint = selectedDocs.length > 0 ? '/api/chat/rag/document' : '/api/chat';
+      const res = await fetch(`${API}${endpoint}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        if (data.session_id) setSessionId(data.session_id);
+        setMessages(prev => [...prev, {
+          role: 'assistant',
+          content: data.content || data.response || '',
+          references: data.references || [],
+          citations: data.citations || [],
+        }]);
+      } else {
+        const errData = await res.json().catch(() => ({}));
+        const errMsg = errData.detail || '요청 처리 중 오류가 발생했습니다.';
+        setMessages(prev => [...prev, { role: 'assistant', content: errMsg }]);
+        addToast(errMsg, 'error');
+      }
+    } catch(e) {
+      setMessages(prev => [...prev, { role: 'assistant', content: '서버 연결에 실패했습니다.' }]);
+      addToast('서버 연결에 실패했습니다', 'error');
+    }
+    setLoading(false);
+  };
+
+  const clearChat = () => {
+    setMessages([]);
+    setSessionId(null);
+    addToast('채팅이 초기화되었습니다', 'info');
+  };
+
+  // 빠른 시작 질문 예시
+  const quickQuestions = selectedDocs.length > 0
+    ? ['이 문서의 핵심 내용을 요약해줘', '주요 수치와 데이터를 정리해줘', '개선점이나 리스크 요인은?']
+    : ['건설 프로젝트 관리에서 가장 중요한 3가지는?', '현장 안전관리 체크리스트를 만들어줘', 'AI를 활용한 문서 분석 방법은?'];
+
+  return (
+    <div className="chat-container">
+      {/* Header */}
+      <div style={{ padding: '12px 0 16px', borderBottom: '1px solid #e5e7eb', marginBottom: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+        <div>
+          <h2 style={{ fontSize: 18, fontWeight: 600, margin: 0 }}>RAG 채팅</h2>
+          <p style={{ fontSize: 13, color: '#9ca3af', margin: '4px 0 0' }}>
+            {selectedDocs.length > 0
+              ? `${selectedDocs.length}개 문서 기반 질의응답 (Hybrid Search)`
+              : '문서를 선택하면 RAG 모드로 전환됩니다'}
+          </p>
+        </div>
+        {messages.length > 0 && (
+          <button className="btn btn-ghost btn-sm" onClick={clearChat} title="대화 초기화">
+            ↻ 새 대화
+          </button>
+        )}
+      </div>
+
+      {/* Selected docs indicator */}
+      <SelectedDocsBar selectedDocs={selectedDocs} documents={documents} toggleDoc={toggleDoc} />
+
+      {/* Messages */}
+      <div style={{ flex: 1, overflowY: 'auto' }}>
+        {messages.length === 0 && (
+          <div style={{ padding: '40px 0' }}>
+            <div style={{ textAlign: 'center', marginBottom: 32 }}>
+              <div style={{ fontSize: 48, marginBottom: 12 }}>💬</div>
+              <div style={{ fontSize: 16, fontWeight: 500, color: '#374151' }}>무엇이든 물어보세요</div>
+              <div style={{ fontSize: 13, color: '#9ca3af', marginTop: 4 }}>
+                {selectedDocs.length > 0
+                  ? '선택한 문서를 기반으로 AI가 답변합니다'
+                  : '좌측에서 문서를 선택하면 RAG 기반으로 답변합니다'}
+              </div>
+            </div>
+            {/* Quick start questions */}
+            <div style={{ display: 'grid', gap: 8 }}>
+              {quickQuestions.map((q, i) => (
+                <div key={i} className="quick-action" onClick={() => { setInput(q); }}>
+                  <div className="quick-action-icon" style={{ background: ['#eff6ff','#ecfdf5','#fffbeb'][i] }}>
+                    {['💡','📊','🔍'][i]}
+                  </div>
+                  <div style={{ fontSize: 13, color: '#374151' }}>{q}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+        {messages.map((msg, i) => (
+          <div key={i}>
+            <div className={`message ${msg.role === 'user' ? 'message-user' : 'message-ai'}`}>
+              {msg.role === 'user' ? msg.content : <MarkdownContent text={msg.content} />}
+            </div>
+            {/* References/Citations in chat */}
+            {msg.role === 'assistant' && msg.citations?.length > 0 && (
+              <div className="citation-panel" style={{ marginLeft: 0, marginRight: 60, marginBottom: 12 }}>
+                <div style={{ fontSize: 11, fontWeight: 600, color: '#475569', marginBottom: 6 }}>참조 출처</div>
+                {msg.citations.slice(0, 5).map((c, ci) => (
+                  <div key={ci} className="citation-item">
+                    <span className="citation-num">{ci + 1}</span>
+                    <span style={{ fontSize: 12 }}>{c.source_name || c.filename || '문서'}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        ))}
+        {loading && (
+          <div className="message message-ai">
+            <span className="typing-dot" /><span className="typing-dot" /><span className="typing-dot" />
+          </div>
+        )}
+        <div ref={bottomRef} />
+      </div>
+
+      {/* Input */}
+      <div style={{ padding: '16px 0 0', borderTop: '1px solid #e5e7eb', marginTop: 8 }}>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <input className="input-field" value={input}
+            onChange={e => setInput(e.target.value)}
+            onKeyDown={e => e.key === 'Enter' && !e.shiftKey && send()}
+            placeholder={selectedDocs.length > 0 ? '선택한 문서에 대해 질문하세요...' : '질문을 입력하세요...'}
+            disabled={loading}
+          />
+          <button className="btn btn-primary" onClick={send} disabled={loading || !input.trim()}>전송</button>
+        </div>
+        <div style={{ fontSize: 11, color: '#9ca3af', marginTop: 6, textAlign: 'center' }}>
+          Enter로 전송 · Shift+Enter로 줄바꿈
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── AI 검색 뷰 ──
+function SearchView({ selectedDocs, documents, toggleDoc, addToast }) {
+  const [query, setQuery] = useState('');
+  const [focusMode, setFocusMode] = useState('balanced');
+  const [enableWeb, setEnableWeb] = useState(true);
+  const [result, setResult] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [searchHistory, setSearchHistory] = useState([]);
+
+  const focusModes = [
+    { id: 'balanced', label: '균형', icon: '⚖️', desc: '문서+웹 균형 검색' },
+    { id: 'academic', label: '학술', icon: '🎓', desc: '논문/연구 중심 검색' },
+    { id: 'technical', label: '기술', icon: '⚙️', desc: '기술 사양/규격 중심' },
+    { id: 'executive', label: '경영', icon: '📋', desc: '의사결정 요약 중심' },
+    { id: 'creative', label: '창의', icon: '✨', desc: '아이디어/인사이트 중심' },
+  ];
+
+  const search = async (q) => {
+    const searchQuery = (q || query).trim();
+    if (!searchQuery || loading) return;
+    setQuery(searchQuery);
+    setLoading(true);
+    setResult(null);
+    try {
+      const res = await fetch(`${API}/api/search/query`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          query: searchQuery,
+          document_ids: selectedDocs,
+          focus_mode: focusMode,
+          enable_web_search: enableWeb,
+          enable_follow_ups: true,
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setResult(data);
+        setSearchHistory(prev => [searchQuery, ...prev.filter(h => h !== searchQuery)].slice(0, 10));
+      } else {
+        addToast('검색 중 오류가 발생했습니다', 'error');
+      }
+    } catch(e) {
+      addToast('서버 연결에 실패했습니다', 'error');
+    }
+    setLoading(false);
+  };
+
+  return (
+    <div className="chat-container">
+      <div style={{ padding: '12px 0 16px', borderBottom: '1px solid #e5e7eb', marginBottom: 16 }}>
+        <h2 style={{ fontSize: 18, fontWeight: 600, margin: 0 }}>AI 검색</h2>
+        <p style={{ fontSize: 13, color: '#9ca3af', margin: '4px 0 0' }}>웹 + 문서 통합 검색 (인용 기반 답변)</p>
+      </div>
+
+      {/* Selected docs */}
+      <SelectedDocsBar selectedDocs={selectedDocs} documents={documents} toggleDoc={toggleDoc} />
+
+      {/* Focus mode with tooltips */}
+      <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+        {focusModes.map(fm => (
+          <span key={fm.id} className="tooltip-wrapper">
+            <span className={`focus-pill ${focusMode === fm.id ? 'active' : ''}`}
+              onClick={() => setFocusMode(fm.id)}>
+              {fm.icon} {fm.label}
+            </span>
+            <span className="tooltip-text">{fm.desc}</span>
+          </span>
+        ))}
+        <label style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, color: '#6b7280', marginLeft: 8 }}>
+          <input type="checkbox" checked={enableWeb} onChange={e => setEnableWeb(e.target.checked)} />
+          웹 검색 포함
+        </label>
+      </div>
+
+      {/* Search input */}
+      <div style={{ display: 'flex', gap: 8, marginBottom: 20 }}>
+        <input className="input-field" value={query}
+          onChange={e => setQuery(e.target.value)}
+          onKeyDown={e => e.key === 'Enter' && search()}
+          placeholder="검색 질문을 입력하세요..."
+        />
+        <button className="btn btn-primary" onClick={() => search()} disabled={loading}>
+          {loading ? '검색 중...' : '검색'}
+        </button>
+      </div>
+
+      {/* Results */}
+      {result && (
+        <div>
+          {/* Grounding score */}
+          <div style={{ display: 'flex', gap: 12, marginBottom: 12, fontSize: 12 }}>
+            <span className="badge badge-blue">소스 {result.source_count || 0}개</span>
+            {result.grounding_score != null && (
+              <span className={`badge ${result.grounding_score > 0.7 ? 'badge-green' : result.grounding_score > 0.4 ? 'badge-amber' : 'badge-red'}`}>
+                근거 점수 {(result.grounding_score * 100).toFixed(0)}%
+              </span>
+            )}
+            {result.web_sources?.length > 0 && <span className="badge badge-amber">웹 {result.web_sources.length}건</span>}
+          </div>
+
+          {/* Answer */}
+          <div className="card" style={{ marginBottom: 16 }}>
+            <div style={{ fontSize: 14, lineHeight: 1.7 }}>
+              <MarkdownContent text={result.content} />
+            </div>
+          </div>
+
+          {/* Citations */}
+          {result.citations?.length > 0 && (
+            <div className="citation-panel" style={{ marginBottom: 16 }}>
+              <div style={{ fontSize: 12, fontWeight: 600, color: '#475569', marginBottom: 8 }}>출처</div>
+              {result.citations.map((c, i) => (
+                <div key={i} className="citation-item">
+                  <span className="citation-num">{c.source_index || i + 1}</span>
+                  <div>
+                    <div style={{ fontWeight: 500, color: '#374151' }}>{c.source_name || c.filename || 'Source'}</div>
+                    {c.url && <a href={c.url} target="_blank" rel="noopener" style={{ color: '#4f46e5', fontSize: 12 }}>{c.url}</a>}
+                    {c.excerpt && <div style={{ color: '#6b7280', marginTop: 2, fontSize: 12 }}>{c.excerpt}</div>}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Web sources */}
+          {result.web_sources?.length > 0 && (
+            <div style={{ marginBottom: 16 }}>
+              <div style={{ fontSize: 12, fontWeight: 600, color: '#9ca3af', marginBottom: 8 }}>웹 소스</div>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                {result.web_sources.map((ws, i) => (
+                  <a key={i} href={ws.url} target="_blank" rel="noopener" className="card card-hover" style={{ padding: '8px 12px', fontSize: 12, textDecoration: 'none', flex: '1 1 200px', maxWidth: 300 }}>
+                    <div style={{ fontWeight: 500, color: '#374151', marginBottom: 2 }}>{ws.title?.substring(0, 60)}</div>
+                    <div style={{ color: '#9ca3af', fontSize: 11 }}>{ws.source || ws.url?.substring(0, 40)}</div>
+                  </a>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Follow-ups — now clickable to auto-search */}
+          {result.follow_up_questions?.length > 0 && (
+            <div>
+              <div style={{ fontSize: 12, fontWeight: 600, color: '#9ca3af', marginBottom: 8 }}>후속 질문</div>
+              <div style={{ display: 'flex', flexWrap: 'wrap' }}>
+                {result.follow_up_questions.map((fq, i) => (
+                  <span key={i} className="followup-chip" onClick={() => search(fq)}>{fq}</span>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Empty state with suggestions */}
+      {!result && !loading && (
+        <div style={{ textAlign: 'center', padding: '40px 0', color: '#9ca3af' }}>
+          <div style={{ fontSize: 48, marginBottom: 12 }}>🔍</div>
+          <div style={{ fontSize: 16, fontWeight: 500, color: '#6b7280' }}>AI 검색을 시작하세요</div>
+          <div style={{ fontSize: 13, marginTop: 4, marginBottom: 20 }}>
+            {selectedDocs.length > 0 ? '선택 문서 + 웹에서 통합 검색합니다' : '웹과 업로드 문서를 함께 검색합니다'}
+          </div>
+          {/* Recent searches */}
+          {searchHistory.length > 0 && (
+            <div style={{ marginTop: 16 }}>
+              <div style={{ fontSize: 11, fontWeight: 600, color: '#9ca3af', marginBottom: 8 }}>최근 검색</div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center' }}>
+                {searchHistory.slice(0, 5).map((h, i) => (
+                  <span key={i} className="followup-chip" onClick={() => search(h)}>{h}</span>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Notebook 뷰 ──
+function NotebookView({ selectedDocs, documents, toggleDoc, addToast }) {
+  const [guideTypes] = useState([
+    { id: 'executive_summary', name: 'Executive Summary', icon: '📊', desc: '핵심 요약 및 시사점' },
+    { id: 'key_concepts', name: '핵심 개념', icon: '🔑', desc: '주요 용어/개념 정리' },
+    { id: 'faq', name: 'FAQ', icon: '❓', desc: '자주 묻는 질문과 답변' },
+    { id: 'study_guide', name: '학습 가이드', icon: '📚', desc: '체계적 학습 자료' },
+    { id: 'timeline', name: '타임라인', icon: '📅', desc: '시간순 이벤트 정리' },
+    { id: 'briefing_doc', name: '브리핑', icon: '📋', desc: '의사결정자용 요약' },
+    { id: 'action_items', name: '액션 아이템', icon: '✅', desc: '실행 할일 도출' },
+    { id: 'toc', name: '목차', icon: '📑', desc: '구조 분석 및 목차' },
+  ]);
+  const [selectedTypes, setSelectedTypes] = useState(['executive_summary', 'key_concepts', 'faq']);
+  const [results, setResults] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [activeGuide, setActiveGuide] = useState(null);
+
+  const toggleType = (id) => {
+    setSelectedTypes(prev =>
+      prev.includes(id) ? prev.filter(t => t !== id) : [...prev, id]
+    );
+  };
+
+  const generate = async () => {
+    if (selectedDocs.length === 0 || selectedTypes.length === 0 || loading) return;
+    setLoading(true);
+    setResults([]);
+    try {
+      const res = await fetch(`${API}/api/notebook/guides`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ document_ids: selectedDocs, guide_types: selectedTypes }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const guides = data.guides || [];
+        setResults(guides);
+        if (guides.length > 0) {
+          setActiveGuide(0);
+          addToast(`${guides.length}개 가이드가 생성되었습니다`, 'success');
+        } else {
+          addToast('가이드 생성에 실패했습니다', 'error');
+        }
+      } else {
+        addToast('가이드 생성 중 오류가 발생했습니다', 'error');
+      }
+    } catch(e) {
+      addToast('서버 연결에 실패했습니다', 'error');
+    }
+    setLoading(false);
+  };
+
+  const copyGuide = (content) => {
+    navigator.clipboard?.writeText(content).then(
+      () => addToast('클립보드에 복사되었습니다', 'success'),
+      () => addToast('복사에 실패했습니다', 'error'),
+    );
+  };
+
+  // 페르소나별 프리셋
+  const presets = [
+    { label: '경영 브리핑', types: ['executive_summary', 'action_items', 'briefing_doc'], icon: '👔' },
+    { label: '학습 패키지', types: ['key_concepts', 'faq', 'study_guide'], icon: '📖' },
+    { label: '전체 분석', types: ['executive_summary', 'key_concepts', 'timeline', 'action_items'], icon: '📋' },
+  ];
+
+  return (
+    <div className="chat-container">
+      <div style={{ padding: '12px 0 16px', borderBottom: '1px solid #e5e7eb', marginBottom: 16 }}>
+        <h2 style={{ fontSize: 18, fontWeight: 600, margin: 0 }}>Notebook Guide</h2>
+        <p style={{ fontSize: 13, color: '#9ca3af', margin: '4px 0 0' }}>문서에서 학습 자료를 자동 생성합니다</p>
+      </div>
+
+      {/* Selected docs */}
+      <SelectedDocsBar selectedDocs={selectedDocs} documents={documents} toggleDoc={toggleDoc} />
+
+      {selectedDocs.length === 0 ? (
+        <div style={{ textAlign: 'center', padding: '40px 20px', color: '#9ca3af' }}>
+          <div style={{ fontSize: 48, marginBottom: 12 }}>📚</div>
+          <div style={{ fontSize: 16, fontWeight: 500, color: '#6b7280' }}>좌측에서 문서를 선택하세요</div>
+          <div style={{ fontSize: 13, marginTop: 4 }}>문서를 선택하면 다양한 학습 자료를 생성할 수 있습니다</div>
+        </div>
+      ) : (
+        <>
+          {/* Quick presets */}
+          <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
+            {presets.map((p, i) => (
+              <button key={i} className="btn btn-outline btn-sm"
+                onClick={() => setSelectedTypes(p.types)}
+                style={{ fontSize: 12 }}>
+                {p.icon} {p.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Guide type selector */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, marginBottom: 20 }}>
+            {guideTypes.map(gt => (
+              <div key={gt.id}
+                className={`guide-card ${selectedTypes.includes(gt.id) ? 'selected' : ''}`}
+                onClick={() => toggleType(gt.id)}>
+                <div className="guide-icon">{gt.icon}</div>
+                <div className="guide-name">{gt.name}</div>
+                <div style={{ fontSize: 11, color: '#9ca3af', marginTop: 2 }}>{gt.desc}</div>
+              </div>
+            ))}
+          </div>
+
+          <button className="btn btn-primary" style={{ width: '100%', justifyContent: 'center', marginBottom: 20 }}
+            onClick={generate}
+            disabled={loading || selectedTypes.length === 0}>
+            {loading ? '생성 중... (AI가 문서를 분석하고 있습니다)' : `${selectedTypes.length}개 가이드 생성`}
+          </button>
+
+          {/* Results */}
+          {results.length > 0 && (
+            <div style={{ display: 'flex', gap: 16 }}>
+              {/* Guide tabs */}
+              <div style={{ width: 180, flexShrink: 0 }}>
+                {results.map((r, i) => (
+                  <div key={i}
+                    className={`nav-item ${activeGuide === i ? 'active' : ''}`}
+                    onClick={() => setActiveGuide(i)}
+                    style={{ fontSize: 13 }}>
+                    {guideTypes.find(g => g.id === r.guide_type)?.icon || '📄'} {r.title?.substring(0, 20) || r.guide_type}
+                  </div>
+                ))}
+              </div>
+              {/* Guide content */}
+              {activeGuide !== null && results[activeGuide] && (
+                <div className="card" style={{ flex: 1 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                    <h3 style={{ fontSize: 16, fontWeight: 600, margin: 0 }}>
+                      {results[activeGuide].title}
+                    </h3>
+                    <button className="btn btn-outline btn-sm" onClick={() => copyGuide(results[activeGuide].content)}>
+                      📋 복사
+                    </button>
+                  </div>
+                  <div style={{ fontSize: 14, lineHeight: 1.7 }}>
+                    <MarkdownContent text={results[activeGuide].content} />
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+// ── 사용량 뷰 ──
+function UsageView({ addToast }) {
+  const [usage, setUsage] = useState(null);
+  const [conversations, setConversations] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [period, setPeriod] = useState(30);
+  const [activeTab, setActiveTab] = useState('overview');
+
+  useEffect(() => {
+    loadUsage();
+  }, [period]);
+
+  useEffect(() => {
+    if (activeTab === 'conversations') loadConversations();
+  }, [activeTab]);
+
+  const loadUsage = async () => {
+    setLoading(true);
+    try {
+      const res = await fetch(`${API}/api/usage/summary?days=${period}`);
+      if (res.ok) setUsage(await res.json());
+    } catch(e) {}
+    setLoading(false);
+  };
+
+  const loadConversations = async () => {
+    try {
+      const res = await fetch(`${API}/api/usage/conversations?limit=50`);
+      if (res.ok) setConversations(await res.json());
+    } catch(e) {}
+  };
+
+  const formatNum = (n) => {
+    if (!n) return '0';
+    if (n >= 1000000) return (n / 1000000).toFixed(1) + 'M';
+    if (n >= 1000) return (n / 1000).toFixed(1) + 'K';
+    return n.toString();
+  };
+
+  const estimateCost = (tokens) => {
+    // Claude Sonnet approximate: $3/1M input, $15/1M output
+    // Rough average: ~$5/1M tokens
+    if (!tokens) return '$0.00';
+    return '$' + (tokens / 1000000 * 5).toFixed(2);
+  };
+
+  if (loading) return <div className="chat-container"><p style={{ color: '#9ca3af' }}>로딩 중...</p></div>;
+
+  return (
+    <div className="chat-container">
+      <div style={{ padding: '12px 0 16px', borderBottom: '1px solid #e5e7eb', marginBottom: 20 }}>
+        <h2 style={{ fontSize: 18, fontWeight: 600, margin: 0 }}>사용량 대시보드</h2>
+        <p style={{ fontSize: 13, color: '#9ca3af', margin: '4px 0 0' }}>API 사용량 및 비용 추적</p>
+      </div>
+
+      {/* Tabs */}
+      <div style={{ display: 'flex', gap: 0, borderBottom: '1px solid #e5e7eb', marginBottom: 20 }}>
+        <button className={`tab-btn ${activeTab === 'overview' ? 'active' : ''}`} onClick={() => setActiveTab('overview')}>
+          개요
+        </button>
+        <button className={`tab-btn ${activeTab === 'conversations' ? 'active' : ''}`} onClick={() => setActiveTab('conversations')}>
+          대화 기록
+        </button>
+      </div>
+
+      {activeTab === 'overview' && (
+        <>
+          {/* Period selector */}
+          <div style={{ display: 'flex', gap: 6, marginBottom: 20 }}>
+            {[7, 14, 30, 90].map(d => (
+              <button key={d} className={`period-btn ${period === d ? 'active' : ''}`} onClick={() => setPeriod(d)}>
+                {d}일
+              </button>
+            ))}
+          </div>
+
+          {usage ? (
+            <>
+              {/* Stats cards — 5 cards including cost */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 12, marginBottom: 24 }}>
+                {[
+                  { label: '총 요청', value: formatNum(usage.total_requests), color: '#4f46e5' },
+                  { label: '입력 토큰', value: formatNum(usage.total_input_tokens), color: '#059669' },
+                  { label: '출력 토큰', value: formatNum(usage.total_output_tokens), color: '#d97706' },
+                  { label: '평균 지연', value: `${Math.round(usage.avg_latency_ms || 0)}ms`, color: '#dc2626' },
+                  { label: '예상 비용', value: usage.total_cost ? `$${usage.total_cost.toFixed(2)}` : estimateCost(usage.total_tokens), color: '#7c3aed' },
+                ].map((stat, i) => (
+                  <div key={i} className="card" style={{ textAlign: 'center' }}>
+                    <div style={{ fontSize: 22, fontWeight: 700, color: stat.color }}>{stat.value}</div>
+                    <div style={{ fontSize: 11, color: '#9ca3af', marginTop: 4 }}>{stat.label}</div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Provider breakdown */}
+              {usage.by_provider?.length > 0 && (
+                <div className="card" style={{ marginBottom: 16 }}>
+                  <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 12 }}>프로바이더별 사용량</div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr auto auto auto', gap: '8px 16px', fontSize: 13 }}>
+                    <div style={{ fontWeight: 600, color: '#9ca3af', fontSize: 11 }}>프로바이더</div>
+                    <div style={{ fontWeight: 600, color: '#9ca3af', fontSize: 11, textAlign: 'right' }}>요청</div>
+                    <div style={{ fontWeight: 600, color: '#9ca3af', fontSize: 11, textAlign: 'right' }}>토큰</div>
+                    <div style={{ fontWeight: 600, color: '#9ca3af', fontSize: 11, textAlign: 'right' }}>비용</div>
+                    {usage.by_provider.map((p, i) => (
+                      <React.Fragment key={i}>
+                        <span style={{ fontWeight: 500 }}>{p.provider}</span>
+                        <span style={{ color: '#6b7280', textAlign: 'right' }}>{formatNum(p.requests)}</span>
+                        <span style={{ color: '#6b7280', textAlign: 'right' }}>{formatNum(p.tokens)}</span>
+                        <span style={{ color: '#7c3aed', textAlign: 'right' }}>{estimateCost(p.tokens)}</span>
+                      </React.Fragment>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Token usage bar */}
+              {(usage.total_input_tokens || usage.total_output_tokens) ? (
+                <div className="card" style={{ marginBottom: 16 }}>
+                  <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 12 }}>토큰 사용 비율</div>
+                  <div style={{ display: 'flex', height: 24, borderRadius: 6, overflow: 'hidden', background: '#f3f4f6' }}>
+                    <div style={{
+                      width: `${(usage.total_input_tokens / (usage.total_input_tokens + usage.total_output_tokens) * 100)}%`,
+                      background: '#059669', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 11, fontWeight: 600
+                    }}>
+                      입력 {((usage.total_input_tokens / (usage.total_input_tokens + usage.total_output_tokens)) * 100).toFixed(0)}%
+                    </div>
+                    <div style={{
+                      flex: 1, background: '#d97706', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 11, fontWeight: 600
+                    }}>
+                      출력 {((usage.total_output_tokens / (usage.total_input_tokens + usage.total_output_tokens)) * 100).toFixed(0)}%
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+            </>
+          ) : (
+            <div style={{ textAlign: 'center', padding: '40px', color: '#9ca3af' }}>
+              <div style={{ fontSize: 48, marginBottom: 12 }}>📊</div>
+              <div style={{ fontSize: 14 }}>사용량 데이터가 없습니다</div>
+              <div style={{ fontSize: 12, marginTop: 4 }}>채팅이나 검색을 사용하면 통계가 기록됩니다</div>
+            </div>
+          )}
+        </>
+      )}
+
+      {activeTab === 'conversations' && (
+        <div>
+          {conversations.length > 0 ? (
+            conversations.map((conv, i) => (
+              <div key={i} className="conv-item" style={{ marginBottom: 6 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                  <span style={{ fontSize: 13, fontWeight: 500, color: '#374151' }}>
+                    {conv.title || conv.first_message?.substring(0, 50) || `대화 ${i + 1}`}
+                  </span>
+                  <span style={{ fontSize: 11, color: '#9ca3af' }}>
+                    {conv.created_at ? new Date(conv.created_at).toLocaleDateString('ko-KR') : ''}
+                  </span>
+                </div>
+                <div style={{ fontSize: 11, color: '#9ca3af' }}>
+                  {conv.message_count || 0}개 메시지
+                  {conv.provider && ` · ${conv.provider}`}
+                  {conv.total_tokens && ` · ${formatNum(conv.total_tokens)} 토큰`}
+                </div>
+              </div>
+            ))
+          ) : (
+            <div style={{ textAlign: 'center', padding: '40px', color: '#9ca3af', fontSize: 13 }}>
+              대화 기록이 없습니다
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── 렌더링 ──
+ReactDOM.render(<App />, document.getElementById('root'));
+</script>
+</body>
+</html>

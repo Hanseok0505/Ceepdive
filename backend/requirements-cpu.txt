@@ -1,0 +1,15 @@
+# ══════════════════════════════════════════════════════
+# DeepDive v3.0 — CPU-only PyTorch Override
+# ══════════════════════════════════════════════════════
+# GPU 없는 서버에서 Docker 이미지 크기를 줄이려면
+# requirements.txt 와 함께 이 파일을 사용하세요:
+#
+#   pip install -r requirements.txt -r requirements-cpu.txt
+#
+# 또는 Dockerfile에서:
+#   pip install --no-cache-dir -r requirements.txt \
+#       --extra-index-url https://download.pytorch.org/whl/cpu
+# ══════════════════════════════════════════════════════
+
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch

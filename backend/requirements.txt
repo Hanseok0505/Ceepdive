@@ -1,0 +1,43 @@
+# ══════════════════════════════════════════════════════
+# DeepDive v3.0 — Python Dependencies
+# ══════════════════════════════════════════════════════
+# 설치: pip install -r requirements.txt
+# GPU 없는 서버: pip install -r requirements.txt -r requirements-cpu.txt
+# ══════════════════════════════════════════════════════
+
+# ── Core Framework ──
+fastapi==0.115.0
+uvicorn[standard]==0.30.6
+python-multipart==0.0.9
+httpx==0.27.2
+python-dotenv==1.0.1
+pydantic==2.9.2
+pydantic-settings==2.5.2
+aiofiles==24.1.0
+jinja2==3.1.4
+
+# ── PostgreSQL (Async) ──
+sqlalchemy[asyncio]>=2.0.30
+asyncpg>=0.29.0
+
+# ── Elasticsearch (Async) ──
+elasticsearch[async]>=8.13.0
+aiohttp>=3.9.0               # elasticsearch async transport 런타임 의존성
+
+# ── Milvus Vector DB ──
+pymilvus>=2.4.0
+
+# ── Document Processing ──
+python-pptx==1.0.2           # .pptx 텍스트 추출
+python-docx>=1.0.0           # .docx 텍스트 추출
+PyMuPDF>=1.24.0              # .pdf 텍스트 추출
+
+# ── AI Providers ──
+anthropic>=0.40.0             # Claude API (Direct)
+boto3>=1.35.0                 # AWS Bedrock Provider
+
+# ── Embedding (로컬 폴백) ──
+# Bedrock Titan Embedding 사용 시 아래는 불필요
+# GPU 서버: 그대로 설치
+# CPU 서버: requirements-cpu.txt 와 함께 설치
+sentence-transformers>=2.5.0
